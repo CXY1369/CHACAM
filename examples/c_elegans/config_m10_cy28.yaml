@@ -1,0 +1,34 @@
+provenance: framework_baseline
+seed: 0
+inputs:
+  expression: ../../data/reference/derived_cole_yanai/stage28/expression.csv
+  cells: ../../data/reference/derived_cole_yanai/stage28/cells.csv
+  lr_pairs: ../../data/reference/derived_cole_yanai/stage28/lr_pairs.csv
+  contacts: ../../data/reference/derived_cole_yanai/stage28/contacts.csv
+  expression_scale: log1p
+reference:
+  mode: train_markers_zscore
+  n_markers: 20
+  clip: 10.0
+attention:
+  normalization: softmax
+  temperature: 1.0
+assignment:
+  mode: unique
+  solver: optimal
+  capacities:
+    ABpxaa: 2
+    ABpxap: 2
+    ABpxpa: 2
+    ABpxpp: 2
+    Cxa: 2
+    Cxp: 2
+    MSxa: 2
+    MSxp: 2
+cci:
+  transform: none
+  direction: both
+  lr_selection: given
+  top_k: 50
+ambiguity_groups: []
+output_dir: ../../runs/c_elegans_m10_cy28

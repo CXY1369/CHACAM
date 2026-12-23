@@ -13,7 +13,7 @@ dist/
 # Secrets
 .env
 
-# Author-provided reference data: large files stay local, only the manifest is tracked
+# Reference data stay local; only the manifest is tracked
 data/reference/*
 !data/reference/MANIFEST.md
 
@@ -21,5 +21,6 @@ data/reference/*
 runs/
 examples/synthetic/data/
 
-# Development process records and project log: kept locally, not published
+# Local notes
 docs/
+.venv-scvi/

@@ -258,10 +258,10 @@ def test_gene_mapping_handles_sequence_names_case_fallback_nonstrings_and_dedupl
     module = converter_module()
     queries = pd.DataFrame(
         [
-            ["SeqA", "WBGeneA", "gene-a", "SeqA"],
-            ["SeqB", "WBGeneB", "gene-b", "SeqB"],
+            ["SeqA", "WBGeneA", "gene-a", "SeqA", ""],
+            ["SeqB", "WBGeneB", "gene-b", "SeqB", ""],
         ],
-        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name"],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name", "Other Name"],
     )
     aliases, public_names = module.build_gene_alias_map(queries)
     assert module.map_gene_name("SeqA", aliases, public_names) == ("WBGeneA", "gene-a")
@@ -293,13 +293,54 @@ def test_gene_mapping_prefers_exact_alias_before_casefold_fallback():
     module = converter_module()
     queries = pd.DataFrame(
         [
-            ["Abc", "WBGene1", "gene-one", "Abc"],
-            ["abc", "WBGene2", "gene-two", "abc"],
+            ["Abc", "WBGene1", "gene-one", "Abc", ""],
+            ["abc", "WBGene2", "gene-two", "abc", ""],
         ],
-        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name"],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name", "Other Name"],
     )
     aliases, public_names = module.build_gene_alias_map(queries)
     assert module.map_gene_name("Abc", aliases, public_names) == ("WBGene1", "gene-one")
+
+
+def test_gene_mapping_resolves_comma_joined_other_names():
+    module = converter_module()
+    queries = pd.DataFrame(
+        [
+            ["SeqD", "WBGeneD", "crim-1", "SeqD", "crm-1, CELE_B0024.14"],
+            ["SeqE", "WBGeneE", "gene-e", "SeqE", ""],
+        ],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name", "Other Name"],
+    )
+    aliases, public_names = module.build_gene_alias_map(queries)
+    assert module.map_gene_name("crm-1", aliases, public_names) == ("WBGeneD", "crim-1")
+    assert module.map_gene_name("CELE_B0024.14", aliases, public_names) == ("WBGeneD", "crim-1")
+    assert module.map_gene_name("CRM-1", aliases, public_names) == ("WBGeneD", "crim-1")
+
+
+def test_gene_mapping_prefers_current_name_over_another_genes_historical_name():
+    module = converter_module()
+    queries = pd.DataFrame(
+        [
+            ["SeqF", "WBGeneF", "arl-5", "SeqF", "arl-2, CELE_ZK632.8"],
+            ["SeqG", "WBGeneG", "evl-20", "SeqG", "arl-5, arl-2, CELE_F22B5.1"],
+        ],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name", "Other Name"],
+    )
+    aliases, public_names = module.build_gene_alias_map(queries)
+    assert module.map_gene_name("arl-5", aliases, public_names) == ("WBGeneF", "arl-5")
+    assert module.map_gene_name("ARL-5", aliases, public_names) == ("WBGeneF", "arl-5")
+    # arl-2 is only ever a historical name, and two genes claim it.
+    assert module.map_gene_name("arl-2", aliases, public_names) is None
+
+
+def test_gene_mapping_rejects_query_table_without_other_name_column():
+    module = converter_module()
+    queries = pd.DataFrame(
+        [["SeqA", "WBGeneA", "gene-a", "SeqA"]],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name"],
+    )
+    with pytest.raises(ValueError, match="Other Name"):
+        module.build_gene_alias_map(queries)
 
 
 def test_duplicate_gene_id_keeps_original_table_row_order():
@@ -312,6 +353,53 @@ def test_duplicate_gene_id_keeps_original_table_row_order():
     )
     converted, _ = module.convert_expression_table(expression, make_queries(), ["st1"])
     assert converted.columns.tolist() == ["cell_id", "gene-b", "gene-a"]
+
+
+@pytest.mark.parametrize(
+    "transcripts, winner",
+    [
+        (["old-a", "SeqA"], "SeqA"),
+        (["SeqA", "gene-a"], "gene-a"),
+        (["old-a", "SeqA", "retired-a"], "SeqA"),
+        (["OLD-A", "seqa"], "seqa"),
+    ],
+    ids=["sequence-over-historical", "public-over-sequence", "sequence-over-two-historical", "lowercase-fallback"],
+)
+def test_gene_mapping_duplicate_tier_keeps_unique_best_row(transcripts, winner):
+    module = converter_module()
+    queries = make_queries()
+    queries.loc[queries["Your Input"].eq("SeqA"), "Other Name"] = "old-a, retired-a"
+    expression = pd.DataFrame({"transcript": transcripts, "st1": np.arange(1, len(transcripts) + 1)})
+
+    converted, report = module.convert_expression_table(expression, queries, ["st1"])
+
+    assert converted.columns.tolist() == ["cell_id", "gene-a"]
+    assert converted.loc[0, "gene-a"] == np.log1p(transcripts.index(winner) + 1)
+    assert report["duplicate_id_dropped"] == len(transcripts) - 1
+    assert report["ambiguous_id_skipped"] == 0
+    assert report["dropped_rows"] == [
+        {"row": i, "original_identifier": name, "reason": "duplicate_wormbase_id"}
+        for i, name in enumerate(transcripts)
+        if name != winner
+    ]
+
+
+def test_gene_mapping_duplicate_tier_skips_tied_historical_rows():
+    module = converter_module()
+    queries = make_queries()
+    queries.loc[queries["Your Input"].eq("SeqA"), "Other Name"] = "old-a, retired-a"
+    expression = pd.DataFrame({"transcript": ["old-a", "SeqB", "retired-a"], "st1": [1.0, 2.0, 3.0]})
+
+    converted, report = module.convert_expression_table(expression, queries, ["st1"])
+
+    assert converted.columns.tolist() == ["cell_id", "gene-b"]
+    assert report["ambiguous_id_skipped"] == 1
+    assert report["duplicate_id_dropped"] == 0
+    assert report["unmapped"] == 0
+    assert report["dropped_rows"] == [
+        {"row": 0, "original_identifier": "old-a", "reason": "ambiguous_duplicate_wormbase_id"},
+        {"row": 2, "original_identifier": "retired-a", "reason": "ambiguous_duplicate_wormbase_id"},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -335,10 +423,10 @@ def test_gene_mapping_rejects_duplicate_final_public_names_from_distinct_ids():
     module = converter_module()
     queries = pd.DataFrame(
         [
-            ["SeqA", "WBGeneA", "same", "SeqA"],
-            ["SeqB", "WBGeneB", "same", "SeqB"],
+            ["SeqA", "WBGeneA", "same", "SeqA", ""],
+            ["SeqB", "WBGeneB", "same", "SeqB", ""],
         ],
-        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name"],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name", "Other Name"],
     )
     with pytest.raises(ValueError, match="final gene"):
         module.convert_expression_table(

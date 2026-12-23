@@ -12,10 +12,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .assignment import capacities, greedy_assign
+from .assignment import capacities, greedy_assign, optimal_assign
 from .attention import attention
 from .cci import select_lr, train_topk
 from .evaluation import compute_metrics
+from .preprocess import Standardizer, fit_standardizer, select_markers
 from .reference import binary_marker, training_mean
 from .schema import RESERVED_LABEL, Inputs, RunConfig, load_config, load_inputs
 from .triangulation import triangulate
@@ -34,6 +35,7 @@ class FoldFit:
     missing_labels: list[str]
     n_contact_pairs: int | None
     n_noncontact_pairs: int | None
+    standardizer: Standardizer | None = None
 
 
 def _config_echo(config: RunConfig) -> dict[str, object]:
@@ -44,18 +46,33 @@ def _config_echo(config: RunConfig) -> dict[str, object]:
         "inputs": {
             "expression": str(config.inputs.expression),
             "cells": str(config.inputs.cells),
-            "features": str(config.inputs.features),
+            "features": None if config.inputs.features is None else str(config.inputs.features),
             "lr_pairs": str(config.inputs.lr_pairs),
             "contacts": str(config.inputs.contacts),
             "truth": None if truth_path is None else str(truth_path),
             "expression_scale": config.inputs.expression_scale,
         },
-        "reference": {"mode": config.reference.mode},
+        "reference": {
+            "mode": config.reference.mode,
+            **(
+                {
+                    "n_markers": config.reference.n_markers,
+                    "clip": config.reference.clip,
+                    "exclude_genes": list(config.reference.exclude_genes),
+                }
+                if config.reference.mode == "train_markers_zscore"
+                else {}
+            ),
+        },
         "attention": {
             "normalization": config.attention.normalization,
             "temperature": config.attention.temperature,
         },
-        "assignment": {"mode": config.assignment.mode},
+        "assignment": {
+            "mode": config.assignment.mode,
+            **({"solver": config.assignment.solver} if config.assignment.solver != "greedy" else {}),
+            **({"capacities": config.assignment.capacities} if config.assignment.capacities else {}),
+        },
         "cci": {
             "transform": config.cci.transform,
             "direction": config.cci.direction,
@@ -90,8 +107,34 @@ def _clean_outputs(output_dir: Path) -> None:
         path.mkdir()
 
 
-def _reference_profiles(config: RunConfig, inputs, training_ids: list[str], expected_labels: list[str]):
+def _reference_profiles(
+    config: RunConfig,
+    inputs,
+    training_ids: list[str],
+    expected_labels: list[str],
+    *,
+    return_standardizer: bool = False,
+):
     training_labels = inputs.cells.loc[training_ids, "label"].astype(str)
+    if config.reference.mode == "train_markers_zscore":
+        selected_genes = select_markers(
+            inputs.expression.loc[training_ids],
+            training_labels,
+            config.reference.n_markers,
+            exclude=config.reference.exclude_genes,
+        )
+        standardizer = fit_standardizer(
+            inputs.expression.loc[training_ids],
+            selected_genes,
+            clip=config.reference.clip,
+        )
+        profiles = training_mean(
+            standardizer.transform(inputs.expression.loc[training_ids]),
+            training_labels,
+            selected_genes,
+            expected_labels=expected_labels,
+        )
+        return (profiles, standardizer) if return_standardizer else profiles
     if config.reference.mode == "training_mean":
         return training_mean(
             inputs.expression.loc[training_ids],
@@ -126,7 +169,17 @@ def fit_fold(inputs: Inputs, config: RunConfig, sample_id: str) -> FoldFit:
     expected_labels = list(dict.fromkeys(inputs.cells["label"].astype(str).tolist()))
     training_labels = inputs.cells.loc[training_ids, "label"].astype(str)
     missing_labels = [label for label in expected_labels if label not in set(training_labels.tolist())]
-    profiles = _reference_profiles(config, inputs, training_ids, expected_labels)
+    standardizer: Standardizer | None = None
+    if config.reference.mode == "train_markers_zscore":
+        profiles, standardizer = _reference_profiles(
+            config,
+            inputs,
+            training_ids,
+            expected_labels,
+            return_standardizer=True,
+        )
+    else:
+        profiles = _reference_profiles(config, inputs, training_ids, expected_labels)
     if config.cci.lr_selection == "given":
         return FoldFit(
             profiles=profiles,
@@ -134,6 +187,7 @@ def fit_fold(inputs: Inputs, config: RunConfig, sample_id: str) -> FoldFit:
             missing_labels=missing_labels,
             n_contact_pairs=None,
             n_noncontact_pairs=None,
+            standardizer=standardizer,
         )
     if config.cci.lr_selection == "train_topk":
         selected = train_topk(
@@ -151,6 +205,7 @@ def fit_fold(inputs: Inputs, config: RunConfig, sample_id: str) -> FoldFit:
             missing_labels=missing_labels,
             n_contact_pairs=selected.n_contact_pairs,
             n_noncontact_pairs=selected.n_noncontact_pairs,
+            standardizer=standardizer,
         )
     raise ValueError(f"unsupported lr_selection: {config.cci.lr_selection}")
 
@@ -186,6 +241,9 @@ def run(config: str | Path | RunConfig) -> RunResult:
             "n_noncontact_pairs": fit.n_noncontact_pairs,
         }
         target_expression = inputs.expression.loc[target_ids, fit.profiles.columns]
+        if fit.standardizer is not None:
+            target_expression = fit.standardizer.transform(target_expression)
+            fold_manifest[sample_id]["selected_genes"] = fit.profiles.columns.astype(str).tolist()
         attention_result = attention(
             target_expression,
             fit.profiles,
@@ -194,10 +252,16 @@ def run(config: str | Path | RunConfig) -> RunResult:
         )
         attention_by_fold[sample_id] = attention_result
         lr_by_fold[sample_id] = fit.lr_table
-        assignment = greedy_assign(
-            attention_result.L,
-            capacities(fit.profiles.index, config.ambiguity_groups, config.assignment.mode),
+        assignment_capacities = capacities(
+            fit.profiles.index,
+            config.ambiguity_groups,
+            config.assignment.mode,
+            config.assignment.capacities,
         )
+        if config.assignment.solver == "optimal":
+            assignment = optimal_assign(attention_result.L, assignment_capacities)
+        else:
+            assignment = greedy_assign(attention_result.L, assignment_capacities)
         trace = assignment.trace.copy()
         trace.insert(0, "fold", sample_id)
         assignment_traces.append(trace)
@@ -290,15 +354,17 @@ def run(config: str | Path | RunConfig) -> RunResult:
         json.dump(metrics, handle, ensure_ascii=False, indent=2, sort_keys=True)
         handle.write("\n")
 
+    versions = {
+        "chacam": version("chacam"),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "scipy": version("scipy"),
+    }
     manifest = {
         "config": _config_echo(config),
         "provenance": config.provenance,
-        "versions": {
-            "chacam": version("chacam"),
-            "python": platform.python_version(),
-            "numpy": np.__version__,
-            "pandas": pd.__version__,
-        },
+        "versions": versions,
         "input_dimensions": {
             "cells": int(len(inputs.cells)),
             "genes": int(len(inputs.expression.columns)),

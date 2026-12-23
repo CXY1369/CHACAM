@@ -48,8 +48,11 @@ RAW_LABELS = {
 }
 SAMPLE_PATTERN = re.compile(r"^(st\d+)_(.+)_(\d+)-cell_r(\d+)$")
 GENE_QUERY_COLUMNS = ("Your Input", "Public Name", "Sequence Name")
+GENE_QUERY_LIST_COLUMNS = ("Other Name",)
 CONTACT_COLUMNS = ["identity_a", "identity_b", "contact", "source"]
 CASEFOLD_ALIAS_PREFIX = "\x00casefold:"
+SECONDARY_ALIAS_PREFIX = "\x00other:"
+SECONDARY_CASEFOLD_ALIAS_PREFIX = "\x00other-casefold:"
 
 
 def _json_value(value: Any) -> Any:
@@ -112,7 +115,7 @@ def select_samples(sample_table: pd.DataFrame) -> pd.DataFrame:
 def build_gene_alias_map(gene_queries: pd.DataFrame) -> tuple[dict[str, set[str]], dict[str, str]]:
     """Build the v2 alias-to-WormBase map and WormBase-to-public-name map."""
 
-    required = {"WormBase Gene ID", *GENE_QUERY_COLUMNS}
+    required = {"WormBase Gene ID", *GENE_QUERY_COLUMNS, *GENE_QUERY_LIST_COLUMNS}
     missing = required.difference(gene_queries.columns)
     if missing:
         raise ValueError(f"gene query table is missing columns: {', '.join(sorted(missing))}")
@@ -127,12 +130,39 @@ def build_gene_alias_map(gene_queries: pd.DataFrame) -> tuple[dict[str, set[str]
             continue
         public_names[wormbase_id] = public_name.strip()
         for column in GENE_QUERY_COLUMNS:
-            alias = row[column]
-            if isinstance(alias, str) and alias.strip():
-                alias = alias.strip()
-                aliases.setdefault(alias, set()).add(wormbase_id)
-                aliases.setdefault(f"{CASEFOLD_ALIAS_PREFIX}{alias.lower()}", set()).add(wormbase_id)
+            _register_alias(aliases, row[column], wormbase_id, secondary=False)
+        for column in GENE_QUERY_LIST_COLUMNS:
+            value = row[column]
+            if isinstance(value, str):
+                for alias in value.split(","):
+                    _register_alias(aliases, alias, wormbase_id, secondary=True)
     return aliases, public_names
+
+
+def _register_alias(
+    aliases: dict[str, set[str]],
+    alias: Any,
+    wormbase_id: str,
+    *,
+    secondary: bool,
+) -> None:
+    """Record one alias under its exact and lowercase forms at the given tier.
+
+    Current names (``GENE_QUERY_COLUMNS``) are primary. Historical names from
+    ``Other Name`` are secondary, because a current public name of one gene is
+    often a retired alias of another; a secondary match must never make a
+    primary match ambiguous.
+    """
+
+    if not isinstance(alias, str):
+        return
+    alias = alias.strip()
+    if not alias:
+        return
+    exact_prefix = SECONDARY_ALIAS_PREFIX if secondary else ""
+    casefold_prefix = SECONDARY_CASEFOLD_ALIAS_PREFIX if secondary else CASEFOLD_ALIAS_PREFIX
+    aliases.setdefault(f"{exact_prefix}{alias}", set()).add(wormbase_id)
+    aliases.setdefault(f"{casefold_prefix}{alias.lower()}", set()).add(wormbase_id)
 
 
 def map_gene_name(
@@ -140,23 +170,43 @@ def map_gene_name(
     aliases: dict[str, set[str]],
     public_names: dict[str, str],
 ) -> tuple[str, str] | None:
-    """Map one name by exact alias first, then lowercase alias, if unique."""
+    """Map a name to its WormBase ID and public name."""
+
+    match = map_gene_name_with_tier(name, aliases, public_names)
+    return None if match is None else match[:2]
+
+
+def map_gene_name_with_tier(
+    name: Any,
+    aliases: dict[str, set[str]],
+    public_names: dict[str, str],
+) -> tuple[str, str, int] | None:
+    """Resolve a name at its first matching alias tier, if unique."""
 
     if not isinstance(name, str):
         return None
     stripped = name.strip()
     if not stripped:
         return None
-    candidates = aliases.get(stripped)
-    if candidates is None:
-        candidates = aliases.get(f"{CASEFOLD_ALIAS_PREFIX}{stripped.lower()}")
+    keys = (
+        stripped,
+        f"{CASEFOLD_ALIAS_PREFIX}{stripped.lower()}",
+        f"{SECONDARY_ALIAS_PREFIX}{stripped}",
+        f"{SECONDARY_CASEFOLD_ALIAS_PREFIX}{stripped.lower()}",
+    )
+    candidates = None
+    for tier, key in enumerate(keys, start=1):
+        found = aliases.get(key)
+        if found is not None:
+            candidates = found
+            break
     if candidates is None or len(candidates) != 1:
         return None
     wormbase_id = next(iter(candidates))
     public_name = public_names.get(wormbase_id)
     if public_name is None:
         return None
-    return wormbase_id, public_name
+    return wormbase_id, public_name, 0 if stripped == public_name else tier
 
 
 def _map_expression_rows(
@@ -177,12 +227,13 @@ def _map_expression_rows(
         "renamed": 0,
         "unmapped": 0,
         "duplicate_id_dropped": 0,
+        "ambiguous_id_skipped": 0,
         "dropped_rows": [],
     }
     mapped_rows: list[dict[str, Any]] = []
     for row_number, row in enumerate(expression_table.to_dict(orient="records")):
         original = row["transcript"]
-        mapped = map_gene_name(original, aliases, public_names)
+        mapped = map_gene_name_with_tier(original, aliases, public_names)
         if mapped is None:
             report["unmapped"] += 1
             report["dropped_rows"].append(
@@ -193,7 +244,7 @@ def _map_expression_rows(
                 }
             )
             continue
-        wormbase_id, public_name = mapped
+        wormbase_id, public_name, tier = mapped
         original_stripped = original.strip() if isinstance(original, str) else None
         if original_stripped != public_name:
             report["renamed"] += 1
@@ -205,34 +256,12 @@ def _map_expression_rows(
                 "original_name": original_stripped,
                 "wormbase_id": wormbase_id,
                 "gene": public_name,
+                "tier": tier,
                 "values": [row[cell_id] for cell_id in cell_ids],
             }
         )
 
-    keep_rows: list[dict[str, Any]] = []
-    for wormbase_id, group in _group_records(mapped_rows, "wormbase_id"):
-        if len(group) == 1:
-            keep_rows.append(group[0])
-            continue
-        preferred = [record for record in group if record["original_name"] == record["gene"]]
-        if len(preferred) != 1:
-            raise ValueError(
-                f"two rows map to {wormbase_id} without exactly one original public-name row"
-            )
-        keep_rows.append(preferred[0])
-        for record in group:
-            if record is preferred[0]:
-                continue
-            report["duplicate_id_dropped"] += 1
-            report["dropped_rows"].append(
-                {
-                    "row": record["row"],
-                    "original_identifier": record["original_identifier"],
-                    "reason": "duplicate_wormbase_id",
-                }
-            )
-
-    keep_rows.sort(key=lambda record: record["row"])
+    keep_rows = deduplicate_gene_rows(mapped_rows, report)
     final_names = [record["gene"] for record in keep_rows]
     if len(final_names) != len(set(final_names)):
         raise ValueError("final gene names are not unique")
@@ -278,6 +307,46 @@ def _group_records(records: list[dict[str, Any]], key: str):
         groups[value].append(record)
     for value in order:
         yield value, groups[value]
+
+
+def deduplicate_gene_rows(
+    mapped_rows: list[dict[str, Any]], report: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """Select the best row per WormBase ID and record dropped rows."""
+
+    keep_rows: list[dict[str, Any]] = []
+    for wormbase_id, group in _group_records(mapped_rows, "wormbase_id"):
+        if len(group) == 1:
+            keep_rows.append(group[0])
+            continue
+        best_tier = min(record["tier"] for record in group)
+        preferred = [record for record in group if record["tier"] == best_tier]
+        if len(preferred) == 1:
+            winner = preferred[0]
+            keep_rows.append(winner)
+            report["duplicate_id_dropped"] += len(group) - 1
+            reason = "duplicate_wormbase_id"
+        elif best_tier >= 3:
+            winner = None
+            report["ambiguous_id_skipped"] += 1
+            reason = "ambiguous_duplicate_wormbase_id"
+        else:
+            raise ValueError(
+                f"two rows map to {wormbase_id} at the same best current-name tier"
+            )
+        for record in group:
+            if record is winner:
+                continue
+            report["dropped_rows"].append(
+                {
+                    "row": record["row"],
+                    "original_identifier": record["original_identifier"],
+                    "reason": reason,
+                }
+            )
+
+    keep_rows.sort(key=lambda record: record["row"])
+    return keep_rows
 
 
 def classify_ms_c_group(family: str, values: dict[str, float]) -> tuple[dict[str, str], str]:

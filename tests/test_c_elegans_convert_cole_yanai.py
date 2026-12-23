@@ -187,6 +187,27 @@ def test_cpm_uses_all_raw_rows_for_library_size_before_gene_mapping():
     assert result.loc["GSM2", "mapped2"] == pytest.approx(np.log1p(6 / 10 * 1_000_000))
 
 
+def test_expression_mapping_prefers_sequence_name_and_keeps_raw_library_size():
+    module = converter_module()
+    queries = pd.DataFrame(
+        [["SeqA", "WBGeneA", "gene-a", "SeqA", "old-a, retired-a"]],
+        columns=["Your Input", "WormBase Gene ID", "Public Name", "Sequence Name", "Other Name"],
+    )
+    counts = pd.DataFrame({"GSM1": [2, 3, 5]}, index=["old-a", "SeqA", "retired-a"])
+
+    expression, report, library_sizes = module._map_raw_expression(counts, queries, ["GSM1"])
+
+    assert expression.columns.tolist() == ["gene-a"]
+    assert expression.loc["GSM1", "gene-a"] == pytest.approx(np.log1p(3 / 10 * 1_000_000))
+    assert library_sizes.loc["GSM1"] == 10
+    assert report["duplicate_id_dropped"] == 2
+    assert report["ambiguous_id_skipped"] == 0
+    assert report["dropped_rows"] == [
+        {"row": 0, "original_identifier": "old-a", "reason": "duplicate_wormbase_id"},
+        {"row": 2, "original_identifier": "retired-a", "reason": "duplicate_wormbase_id"},
+    ]
+
+
 def test_contact_levels_keep_sheet4_as_one_and_sheet1_to_3_unknown():
     module = converter_module()
     contact_tables = {

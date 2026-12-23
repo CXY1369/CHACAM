@@ -1,0 +1,38 @@
+provenance: framework_baseline
+seed: 0
+inputs:
+  expression: ../../data/reference/derived/expression.csv
+  cells: ../../data/reference/derived/cells.csv
+  lr_pairs: ../../data/reference/derived/lr_pairs.csv
+  contacts: ../../data/reference/derived/contacts.csv
+  expression_scale: log1p
+reference:
+  mode: train_markers_zscore
+  n_markers: 20
+  clip: 10.0
+  exclude_genes: [F19F10.1]
+attention:
+  normalization: softmax
+  temperature: 1.0
+assignment:
+  mode: unique
+  solver: optimal
+cci:
+  transform: none
+  direction: both
+  lr_selection: train_topk
+  top_k: 50
+ambiguity_groups:
+  - name: ABalx
+    candidates: [ABala, ABalp]
+    references: [MSa]
+  - name: ABarx
+    candidates: [ABara, ABarp]
+    references: [Ca]
+  - name: ABplx
+    candidates: [ABpla, ABplp]
+    references: [Ea, Ep]
+  - name: ABprx
+    candidates: [ABpra, ABprp]
+    references: [Ep, P4]
+output_dir: ../../runs/c_elegans_m10_t16

@@ -11,6 +11,7 @@ dependencies = [
     "numpy",
     "pandas",
     "pyyaml",
+    "scipy>=1.11",
 ]
 
 [project.optional-dependencies]

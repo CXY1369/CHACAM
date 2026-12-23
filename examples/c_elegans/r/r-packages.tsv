@@ -1,0 +1,192 @@
+Package	Version	Repository	LibPath
+abind	1.4-8	RSPM	/usr/local/lib/R/site-library
+askpass	1.2.1	RSPM	/usr/local/lib/R/site-library
+assorthead	1.8.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+base64enc	0.1-6	RSPM	/usr/local/lib/R/site-library
+beachmat	2.30.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+BH	1.90.0-1	RSPM	/usr/local/lib/R/site-library
+Biobase	2.74.1	Bioconductor 3.24	/usr/local/lib/R/site-library
+BiocGenerics	0.60.1	Bioconductor 3.24	/usr/local/lib/R/site-library
+biocmake	1.6.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+BiocManager	1.30.27	RSPM	/usr/local/lib/R/site-library
+BiocNeighbors	2.8.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+BiocVersion	3.24.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+bitops	1.1-0	RSPM	/usr/local/lib/R/site-library
+bslib	0.12.0	RSPM	/usr/local/lib/R/site-library
+cachem	1.1.0	RSPM	/usr/local/lib/R/site-library
+caTools	1.18.4	RSPM	/usr/local/lib/R/site-library
+cli	3.6.6	RSPM	/usr/local/lib/R/site-library
+commonmark	2.0.0	RSPM	/usr/local/lib/R/site-library
+cowplot	1.2.0	RSPM	/usr/local/lib/R/site-library
+cpp11	0.5.5	RSPM	/usr/local/lib/R/site-library
+crosstalk	1.2.2	RSPM	/usr/local/lib/R/site-library
+curl	8.1.0	RSPM	/usr/local/lib/R/site-library
+data.table	1.18.6.1	RSPM	/usr/local/lib/R/site-library
+DelayedArray	0.40.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+deldir	2.0-4	RSPM	/usr/local/lib/R/site-library
+digest	0.6.39	RSPM	/usr/local/lib/R/site-library
+dir.expiry	1.22.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+docopt	0.7.2	RSPM	/usr/local/lib/R/site-library
+dotCall64	1.2	RSPM	/usr/local/lib/R/site-library
+dplyr	1.2.1	RSPM	/usr/local/lib/R/site-library
+dqrng	0.4.1	RSPM	/usr/local/lib/R/site-library
+evaluate	1.0.5	RSPM	/usr/local/lib/R/site-library
+farver	2.1.2	RSPM	/usr/local/lib/R/site-library
+fastDummies	1.7.6	RSPM	/usr/local/lib/R/site-library
+fastmap	1.2.0	RSPM	/usr/local/lib/R/site-library
+filelock	1.0.3	RSPM	/usr/local/lib/R/site-library
+fitdistrplus	1.2-6	RSPM	/usr/local/lib/R/site-library
+FNN	1.1.4.1	RSPM	/usr/local/lib/R/site-library
+fontawesome	0.5.3	RSPM	/usr/local/lib/R/site-library
+fs	2.1.0	RSPM	/usr/local/lib/R/site-library
+future	1.80.0	RSPM	/usr/local/lib/R/site-library
+future.apply	1.21.0	RSPM	/usr/local/lib/R/site-library
+generics	0.1.4	RSPM	/usr/local/lib/R/site-library
+GenomicRanges	1.66.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+ggplot2	4.0.3	RSPM	/usr/local/lib/R/site-library
+ggrepel	0.9.8	RSPM	/usr/local/lib/R/site-library
+ggridges	0.5.7	RSPM	/usr/local/lib/R/site-library
+globals	0.20.0	RSPM	/usr/local/lib/R/site-library
+glue	1.8.1	RSPM	/usr/local/lib/R/site-library
+goftest	1.2-3	RSPM	/usr/local/lib/R/site-library
+gplots	3.3.0	RSPM	/usr/local/lib/R/site-library
+gridExtra	2.3.1	RSPM	/usr/local/lib/R/site-library
+gtable	0.3.6	RSPM	/usr/local/lib/R/site-library
+gtools	3.9.5	RSPM	/usr/local/lib/R/site-library
+here	1.0.2	RSPM	/usr/local/lib/R/site-library
+highr	0.12	RSPM	/usr/local/lib/R/site-library
+htmltools	0.5.9	RSPM	/usr/local/lib/R/site-library
+htmlwidgets	1.6.4	RSPM	/usr/local/lib/R/site-library
+httpuv	1.6.17	RSPM	/usr/local/lib/R/site-library
+httr	1.4.9	RSPM	/usr/local/lib/R/site-library
+ica	1.0-3	RSPM	/usr/local/lib/R/site-library
+igraph	2.3.4	RSPM	/usr/local/lib/R/site-library
+IRanges	2.48.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+irlba	2.4.1	RSPM	/usr/local/lib/R/site-library
+isoband	0.3.0	RSPM	/usr/local/lib/R/site-library
+jquerylib	0.1.4	RSPM	/usr/local/lib/R/site-library
+jsonlite	2.0.0	RSPM	/usr/local/lib/R/site-library
+knitr	1.52	RSPM	/usr/local/lib/R/site-library
+labeling	0.4.3	RSPM	/usr/local/lib/R/site-library
+later	1.4.8	RSPM	/usr/local/lib/R/site-library
+lazyeval	0.2.3	RSPM	/usr/local/lib/R/site-library
+lifecycle	1.0.5	RSPM	/usr/local/lib/R/site-library
+listenv	1.1.0	RSPM	/usr/local/lib/R/site-library
+littler	0.3.24	RSPM	/usr/local/lib/R/site-library
+lmtest	0.9-40	RSPM	/usr/local/lib/R/site-library
+magrittr	2.0.5	RSPM	/usr/local/lib/R/site-library
+MatrixGenerics	1.26.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+matrixStats	1.5.0	RSPM	/usr/local/lib/R/site-library
+memoise	2.0.1	RSPM	/usr/local/lib/R/site-library
+mime	0.13	RSPM	/usr/local/lib/R/site-library
+miniUI	0.1.2	RSPM	/usr/local/lib/R/site-library
+openssl	2.4.2	RSPM	/usr/local/lib/R/site-library
+otel	0.2.0	RSPM	/usr/local/lib/R/site-library
+parallelly	1.50.0	RSPM	/usr/local/lib/R/site-library
+patchwork	1.3.2	RSPM	/usr/local/lib/R/site-library
+pbapply	1.7-5	RSPM	/usr/local/lib/R/site-library
+pillar	1.11.1	RSPM	/usr/local/lib/R/site-library
+pkgconfig	2.0.3	RSPM	/usr/local/lib/R/site-library
+plotly	4.12.1	RSPM	/usr/local/lib/R/site-library
+plyr	1.8.9	RSPM	/usr/local/lib/R/site-library
+png	0.1-9	RSPM	/usr/local/lib/R/site-library
+polyclip	1.10-7	RSPM	/usr/local/lib/R/site-library
+progressr	1.1.0	RSPM	/usr/local/lib/R/site-library
+promises	1.5.0	RSPM	/usr/local/lib/R/site-library
+purrr	1.2.2	RSPM	/usr/local/lib/R/site-library
+R6	2.6.1	RSPM	/usr/local/lib/R/site-library
+RANN	2.6.3	RSPM	/usr/local/lib/R/site-library
+rappdirs	0.3.4	RSPM	/usr/local/lib/R/site-library
+RColorBrewer	1.1-3	RSPM	/usr/local/lib/R/site-library
+Rcpp	1.1.2	RSPM	/usr/local/lib/R/site-library
+RcppAnnoy	0.0.23	RSPM	/usr/local/lib/R/site-library
+RcppArmadillo	15.6.2-1	RSPM	/usr/local/lib/R/site-library
+RcppEigen	0.3.4.0.2	RSPM	/usr/local/lib/R/site-library
+RcppHNSW	0.7.0	RSPM	/usr/local/lib/R/site-library
+RcppProgress	0.4.2	RSPM	/usr/local/lib/R/site-library
+RcppThread	2.4.0	RSPM	/usr/local/lib/R/site-library
+RcppTOML	0.2.3	RSPM	/usr/local/lib/R/site-library
+remotes	2.5.0	RSPM	/usr/local/lib/R/site-library
+renv	1.3.1	RSPM	/usr/local/lib/R/site-library
+reshape2	1.4.5	RSPM	/usr/local/lib/R/site-library
+reticulate	1.47.0	RSPM	/usr/local/lib/R/site-library
+Rigraphlib	1.6.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+rlang	1.3.0	RSPM	/usr/local/lib/R/site-library
+rmarkdown	2.32	RSPM	/usr/local/lib/R/site-library
+ROCR	1.0-12	RSPM	/usr/local/lib/R/site-library
+rprojroot	2.1.1	RSPM	/usr/local/lib/R/site-library
+RSpectra	0.16-2	RSPM	/usr/local/lib/R/site-library
+Rtsne	0.17	RSPM	/usr/local/lib/R/site-library
+S4Arrays	1.14.3	Bioconductor 3.24	/usr/local/lib/R/site-library
+S4Vectors	0.52.1	Bioconductor 3.24	/usr/local/lib/R/site-library
+S7	0.2.2	RSPM	/usr/local/lib/R/site-library
+sass	0.4.10	RSPM	/usr/local/lib/R/site-library
+scales	1.4.0	RSPM	/usr/local/lib/R/site-library
+scattermore	1.2	RSPM	/usr/local/lib/R/site-library
+scrapper	1.8.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+sctransform	0.4.3	RSPM	/usr/local/lib/R/site-library
+Seqinfo	1.4.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+Seurat	5.6.0	RSPM	/usr/local/lib/R/site-library
+SeuratObject	5.4.0	RSPM	/usr/local/lib/R/site-library
+shiny	1.14.0	RSPM	/usr/local/lib/R/site-library
+SingleR	2.16.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+sitmo	2.0.2	RSPM	/usr/local/lib/R/site-library
+sourcetools	0.1.7-2	RSPM	/usr/local/lib/R/site-library
+sp	2.2-4	RSPM	/usr/local/lib/R/site-library
+spam	2.11-4	RSPM	/usr/local/lib/R/site-library
+SparseArray	1.14.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+spatstat.data	3.1-9	RSPM	/usr/local/lib/R/site-library
+spatstat.explore	3.8-3	RSPM	/usr/local/lib/R/site-library
+spatstat.geom	3.8-3	RSPM	/usr/local/lib/R/site-library
+spatstat.random	3.5-2	RSPM	/usr/local/lib/R/site-library
+spatstat.sparse	3.2-0	RSPM	/usr/local/lib/R/site-library
+spatstat.univar	3.2-0	RSPM	/usr/local/lib/R/site-library
+spatstat.utils	3.2-5	RSPM	/usr/local/lib/R/site-library
+stringi	1.8.9	RSPM	/usr/local/lib/R/site-library
+stringr	1.6.0	RSPM	/usr/local/lib/R/site-library
+SummarizedExperiment	1.44.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+sys	3.4.3	RSPM	/usr/local/lib/R/site-library
+tensor	1.5.1	RSPM	/usr/local/lib/R/site-library
+tibble	3.3.1	RSPM	/usr/local/lib/R/site-library
+tidyr	1.3.2	RSPM	/usr/local/lib/R/site-library
+tidyselect	1.2.1	RSPM	/usr/local/lib/R/site-library
+tinytex	0.61	RSPM	/usr/local/lib/R/site-library
+utf8	1.2.6	RSPM	/usr/local/lib/R/site-library
+uwot	0.2.5	RSPM	/usr/local/lib/R/site-library
+vctrs	0.7.3	RSPM	/usr/local/lib/R/site-library
+viridisLite	0.4.3	RSPM	/usr/local/lib/R/site-library
+withr	3.0.3	RSPM	/usr/local/lib/R/site-library
+xfun	0.62	RSPM	/usr/local/lib/R/site-library
+xtable	1.8-8	RSPM	/usr/local/lib/R/site-library
+XVector	0.54.0	Bioconductor 3.24	/usr/local/lib/R/site-library
+yaml	2.3.12	RSPM	/usr/local/lib/R/site-library
+zoo	1.9-1	RSPM	/usr/local/lib/R/site-library
+base	4.6.2	NA	/usr/local/lib/R/library
+boot	1.3-32	CRAN	/usr/local/lib/R/library
+class	7.3-24	CRAN	/usr/local/lib/R/library
+cluster	2.1.8.3	CRAN	/usr/local/lib/R/library
+codetools	0.2-20	CRAN	/usr/local/lib/R/library
+compiler	4.6.2	NA	/usr/local/lib/R/library
+datasets	4.6.2	NA	/usr/local/lib/R/library
+foreign	0.8-92	CRAN	/usr/local/lib/R/library
+graphics	4.6.2	NA	/usr/local/lib/R/library
+grDevices	4.6.2	NA	/usr/local/lib/R/library
+grid	4.6.2	NA	/usr/local/lib/R/library
+KernSmooth	2.23-27	CRAN	/usr/local/lib/R/library
+lattice	0.23-1	CRAN	/usr/local/lib/R/library
+MASS	7.3-66	CRAN	/usr/local/lib/R/library
+Matrix	1.7-6	CRAN	/usr/local/lib/R/library
+methods	4.6.2	NA	/usr/local/lib/R/library
+mgcv	1.9-4	CRAN	/usr/local/lib/R/library
+nlme	3.1-171	CRAN	/usr/local/lib/R/library
+nnet	7.3-21	CRAN	/usr/local/lib/R/library
+parallel	4.6.2	NA	/usr/local/lib/R/library
+rpart	4.1.27	CRAN	/usr/local/lib/R/library
+spatial	7.3-19	CRAN	/usr/local/lib/R/library
+splines	4.6.2	NA	/usr/local/lib/R/library
+stats	4.6.2	NA	/usr/local/lib/R/library
+stats4	4.6.2	NA	/usr/local/lib/R/library
+survival	3.8-12	CRAN	/usr/local/lib/R/library
+tcltk	4.6.2	NA	/usr/local/lib/R/library
+tools	4.6.2	NA	/usr/local/lib/R/library
+utils	4.6.2	NA	/usr/local/lib/R/library

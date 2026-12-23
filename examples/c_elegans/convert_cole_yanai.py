@@ -8,7 +8,7 @@ import json
 import re
 import subprocess
 import zipfile
-from collections import Counter, defaultdict
+from collections import Counter
 from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
@@ -400,18 +400,19 @@ def _map_raw_expression(
         "unmapped": 0,
         "renamed": 0,
         "duplicate_id_dropped": 0,
+        "ambiguous_id_skipped": 0,
         "dropped_rows": [],
     }
     mapped: list[dict[str, Any]] = []
     for row_number, (identifier, row) in enumerate(raw_counts.loc[:, cell_ids].iterrows()):
-        mapped_name = tintori.map_gene_name(identifier, aliases, public_names)
+        mapped_name = tintori.map_gene_name_with_tier(identifier, aliases, public_names)
         if mapped_name is None:
             report["unmapped"] += 1
             report["dropped_rows"].append(
                 {"row": row_number, "original_identifier": str(identifier), "reason": "unmapped_or_ambiguous_name"}
             )
             continue
-        wormbase_id, public_name = mapped_name
+        wormbase_id, public_name, tier = mapped_name
         original = str(identifier).strip()
         report["mapped"] += 1
         if original != public_name:
@@ -420,31 +421,14 @@ def _map_raw_expression(
             {
                 "row": row_number,
                 "wormbase_id": wormbase_id,
-                "original_name": original,
+                "original_identifier": original,
                 "gene": public_name,
+                "tier": tier,
                 "values": row.to_numpy(dtype=float),
             }
         )
 
-    groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for record in mapped:
-        groups[record["wormbase_id"]].append(record)
-    kept: list[dict[str, Any]] = []
-    for wormbase_id, records in groups.items():
-        if len(records) == 1:
-            kept.append(records[0])
-            continue
-        preferred = [record for record in records if record["original_name"] == record["gene"]]
-        if len(preferred) != 1:
-            raise ValueError(f"two rows map to {wormbase_id} without one public-name row")
-        kept.append(preferred[0])
-        for record in records:
-            if record is not preferred[0]:
-                report["duplicate_id_dropped"] += 1
-                report["dropped_rows"].append(
-                    {"row": record["row"], "original_identifier": record["original_name"], "reason": "duplicate_wormbase_id"}
-                )
-    kept.sort(key=lambda record: record["row"])
+    kept = tintori.deduplicate_gene_rows(mapped, report)
     genes = [record["gene"] for record in kept]
     if len(genes) != len(set(genes)):
         raise ValueError("mapped gene names are not unique")

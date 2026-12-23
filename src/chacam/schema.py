@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -40,7 +40,7 @@ class AmbiguityGroup:
 class InputPaths:
     expression: Path
     cells: Path
-    features: Path
+    features: Path | None
     lr_pairs: Path
     contacts: Path
     truth: Path | None
@@ -50,6 +50,9 @@ class InputPaths:
 @dataclass(frozen=True)
 class ReferenceConfig:
     mode: str
+    n_markers: int | None = None
+    clip: float | None = None
+    exclude_genes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -61,6 +64,8 @@ class AttentionConfig:
 @dataclass(frozen=True)
 class AssignmentConfig:
     mode: str
+    solver: str = "greedy"
+    capacities: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -89,7 +94,7 @@ class RunConfig:
 class Inputs:
     expression: pd.DataFrame
     cells: pd.DataFrame
-    features: pd.DataFrame
+    features: pd.DataFrame | None
     lr_pairs: pd.DataFrame
     contacts: pd.DataFrame
     ambiguity_groups: tuple[AmbiguityGroup, ...]
@@ -176,7 +181,7 @@ def load_config(path: str | Path) -> RunConfig:
 
     inputs_raw = _required_mapping(raw, "inputs", "inputs")
     input_paths: dict[str, Path | None] = {}
-    for key in ("expression", "cells", "features", "lr_pairs", "contacts"):
+    for key in ("expression", "cells", "lr_pairs", "contacts"):
         value = _required_value(inputs_raw, key, f"inputs.{key}")
         input_path = Path(str(value)).expanduser()
         input_paths[key] = (config_path.parent / input_path).resolve() if not input_path.is_absolute() else input_path
@@ -192,7 +197,49 @@ def load_config(path: str | Path) -> RunConfig:
         expression_scale = _enum(expression_scale, {"counts", "cpm", "log", "log1p"}, "inputs.expression_scale")
 
     reference_raw = _required_mapping(raw, "reference", "reference")
-    reference = ReferenceConfig(_enum(reference_raw.get("mode"), {"training_mean", "binary_marker"}, "reference.mode"))
+    reference_mode = _enum(
+        reference_raw.get("mode"),
+        {"training_mean", "binary_marker", "train_markers_zscore"},
+        "reference.mode",
+    )
+    method_keys = {"n_markers", "clip", "exclude_genes"}
+    if reference_mode == "train_markers_zscore":
+        missing = [key for key in ("n_markers", "clip") if key not in reference_raw or reference_raw[key] is None]
+        if missing:
+            raise ValueError("train_markers_zscore requires " + ", ".join(missing))
+        n_markers = reference_raw["n_markers"]
+        if not isinstance(n_markers, (int, np.integer)) or isinstance(n_markers, (bool, np.bool_)) or n_markers <= 0:
+            raise ValueError("reference.n_markers must be a positive integer")
+        clip = reference_raw["clip"]
+        if (
+            not isinstance(clip, (int, float, np.integer, np.floating))
+            or isinstance(clip, (bool, np.bool_))
+            or not np.isfinite(clip)
+            or clip <= 0
+        ):
+            raise ValueError("reference.clip must be a positive finite number")
+        exclude_raw = reference_raw.get("exclude_genes", [])
+        if not isinstance(exclude_raw, list) or not all(isinstance(gene, str) for gene in exclude_raw):
+            raise ValueError("reference.exclude_genes must be a list of strings")
+        if len(set(exclude_raw)) != len(exclude_raw):
+            raise ValueError("reference.exclude_genes must not contain duplicates")
+        reference = ReferenceConfig(
+            mode=reference_mode,
+            n_markers=int(n_markers),
+            clip=float(clip),
+            exclude_genes=tuple(exclude_raw),
+        )
+        if "features" in inputs_raw:
+            raise ValueError("inputs.features must be omitted for train_markers_zscore")
+        input_paths["features"] = None
+    else:
+        unexpected = sorted(method_keys.intersection(reference_raw))
+        if unexpected:
+            raise ValueError(f"{reference_mode} does not accept reference parameters: {', '.join(unexpected)}")
+        value = _required_value(inputs_raw, "features", "inputs.features")
+        input_path = Path(str(value)).expanduser()
+        input_paths["features"] = (config_path.parent / input_path).resolve() if not input_path.is_absolute() else input_path
+        reference = ReferenceConfig(mode=reference_mode)
 
     attention_raw = _required_mapping(raw, "attention", "attention")
     normalization = _enum(
@@ -207,10 +254,23 @@ def load_config(path: str | Path) -> RunConfig:
         temperature = float(temperature)
     if normalization == "softmax" and (temperature is None or temperature <= 0):
         raise ValueError("attention.temperature must be positive for softmax")
+    if reference.mode == "train_markers_zscore" and normalization == "l1":
+        raise ValueError("train_markers_zscore cannot use attention.normalization l1")
     attention = AttentionConfig(normalization=normalization, temperature=temperature)
 
     assignment_raw = _required_mapping(raw, "assignment", "assignment")
-    assignment = AssignmentConfig(_enum(assignment_raw.get("mode"), {"unique", "many_to_one"}, "assignment.mode"))
+    assignment_mode = _enum(assignment_raw.get("mode"), {"unique", "many_to_one"}, "assignment.mode")
+    solver = _enum(assignment_raw.get("solver", "greedy"), {"greedy", "optimal"}, "assignment.solver")
+    capacities_raw = assignment_raw.get("capacities", {})
+    if not isinstance(capacities_raw, Mapping):
+        raise ValueError("assignment.capacities must be a mapping")
+    capacities_config: dict[str, int] = {}
+    for identity, capacity in capacities_raw.items():
+        if not isinstance(identity, str):
+            raise ValueError("assignment.capacities keys must be strings")
+        if not isinstance(capacity, (int, np.integer)) or isinstance(capacity, (bool, np.bool_)) or capacity <= 0:
+            raise ValueError(f"assignment capacity for {identity!r} must be a positive integer")
+        capacities_config[identity] = int(capacity)
 
     cci_raw = _required_mapping(raw, "cci", "cci")
     transform = _enum(_required_value(cci_raw, "transform", "cci.transform"), {"none", "log1p"}, "cci.transform")
@@ -227,6 +287,12 @@ def load_config(path: str | Path) -> RunConfig:
         for ref_identity in group.references:
             if ref_identity in ambiguity_names:
                 raise ValueError(f"reference identity {ref_identity} cannot be an ambiguity group name")
+    conflicting_capacities = sorted(ambiguity_names.intersection(capacities_config))
+    if conflicting_capacities:
+        raise ValueError("assignment.capacities cannot name ambiguity groups: " + ", ".join(conflicting_capacities))
+    if assignment_mode == "many_to_one" and (solver == "optimal" or capacities_config):
+        raise ValueError("many_to_one does not support optimal solver or capacities")
+    assignment = AssignmentConfig(mode=assignment_mode, solver=solver, capacities=capacities_config)
     output_dir_raw = raw.get("output_dir", "runs")
     output_dir_path = Path(str(output_dir_raw)).expanduser()
     output_dir = (config_path.parent / output_dir_path).resolve() if not output_dir_path.is_absolute() else output_dir_path
@@ -381,18 +447,32 @@ def load_inputs(config: RunConfig) -> Inputs:
     if cells_raw["sample_id"].nunique() < 2:
         raise ValueError("sample_id must contain at least two samples")
 
-    features = _read_csv_with_unique_header(config.inputs.features, "features.csv")
-    _require_columns(features, {"gene"}, "features.csv")
-    features = features.copy()
-    features["gene"] = features["gene"].astype(str)
-    feature_genes = list(dict.fromkeys(features["gene"].tolist()))
-    used_feature_genes = [gene for gene in feature_genes if gene in expression_genes]
-    missing_feature_genes = [gene for gene in feature_genes if gene not in expression_genes]
-    if not used_feature_genes:
-        listed = ", ".join(missing_feature_genes)
-        raise ValueError(f"features.csv has no genes in expression.csv: {listed}")
-    if config.reference.mode == "binary_marker" and "label" not in features.columns:
-        raise ValueError("features.csv requires a label column for binary_marker")
+    configured_labels = set(cells_raw["label"].astype(str))
+    missing_capacity_labels = sorted(set(config.assignment.capacities).difference(configured_labels))
+    if missing_capacity_labels:
+        raise ValueError("assignment capacities name labels absent from cells.csv: " + ", ".join(missing_capacity_labels))
+
+    features: pd.DataFrame | None
+    if config.inputs.features is None:
+        missing_excluded = sorted(set(config.reference.exclude_genes).difference(expression_genes))
+        if missing_excluded:
+            raise ValueError("reference.exclude_genes are absent from expression.csv: " + ", ".join(missing_excluded))
+        used_feature_genes = []
+        missing_feature_genes = []
+        features = None
+    else:
+        features = _read_csv_with_unique_header(config.inputs.features, "features.csv")
+        _require_columns(features, {"gene"}, "features.csv")
+        features = features.copy()
+        features["gene"] = features["gene"].astype(str)
+        feature_genes = list(dict.fromkeys(features["gene"].tolist()))
+        used_feature_genes = [gene for gene in feature_genes if gene in expression_genes]
+        missing_feature_genes = [gene for gene in feature_genes if gene not in expression_genes]
+        if not used_feature_genes:
+            listed = ", ".join(missing_feature_genes)
+            raise ValueError(f"features.csv has no genes in expression.csv: {listed}")
+        if config.reference.mode == "binary_marker" and "label" not in features.columns:
+            raise ValueError("features.csv requires a label column for binary_marker")
 
     lr_pairs_raw = _read_csv_with_unique_header(config.inputs.lr_pairs, "lr_pairs.csv")
     _require_columns(lr_pairs_raw, {"ligand", "receptor"}, "lr_pairs.csv")

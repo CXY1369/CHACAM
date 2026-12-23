@@ -84,10 +84,7 @@ def _fold_ids(cells: pd.DataFrame, sample_id: str) -> tuple[list[str], list[str]
 def select_hvg_genes(expression: pd.DataFrame, training_ids: list[str], n: int) -> list[str]:
     """Select the top-n population-variance genes from training rows only."""
 
-    training = expression.loc[training_ids]
-    variances = training.apply(pd.to_numeric, errors="raise").var(axis=0, ddof=0).to_numpy(dtype=float)
-    order = np.argsort(-variances, kind="stable")[:n]
-    return [str(training.columns[index]) for index in order]
+    return chacam.preprocess.select_hvg_genes(expression.loc[training_ids], n)
 
 
 def select_detected_genes(expression: pd.DataFrame, training_ids: list[str]) -> list[str]:

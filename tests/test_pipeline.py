@@ -116,7 +116,7 @@ def test_pipeline_output_format_manifest_and_npz_are_readable(tmp_path):
     assert attention["cols"].dtype.kind in "US"
     assert manifest["provenance"] == "framework_baseline"
     assert manifest["versions"]["chacam"]
-    assert set(manifest["versions"]) == {"chacam", "python", "numpy", "pandas"}
+    assert set(manifest["versions"]) == {"chacam", "python", "numpy", "pandas", "scipy"}
     assert manifest["input_dimensions"] == {"cells": len(data.cells), "genes": len(data.expression.columns) - 1, "samples": 3}
     assert "used_feature_genes" in manifest
     assert "missing_feature_genes" in manifest
