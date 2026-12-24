@@ -283,7 +283,7 @@ def fig1(runs, out):
     ax.text(25, 6.2, "r contacts sister position X, not Y.\nTwo candidate cells $c_1$, $c_2$: orientation ($c_1$→X, $c_2$→Y)\nis preferred if $c_1$ co-expresses ligand–receptor pairs\nwith r more than $c_2$ does (≤50 pairs, selected in\ntraining embryos).", fontsize=6.5, color=TEXT, va="center")
 
     ax.text(66, 16.5, "D  Evaluation", fontsize=8.5, fontweight="bold", va="top")
-    ax.text(66, 12, "• agreement with published\n   expression-based annotation\n   (Tintori; Cole–Yanai)\n• masked-pair benchmark for stage 2\n• dissection labels ($Ciona$)", fontsize=6.5, va="top", linespacing=1.4)
+    ax.text(66, 12, "• agreement with expression-based\n   reference labels\n   (Tintori; Cole–Yanai)\n• masked-pair benchmark for stage 2\n• dissection labels ($Ciona$)", fontsize=6.5, va="top", linespacing=1.4)
     save(fig, out, "Fig1_workflow")
 
 

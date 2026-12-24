@@ -167,7 +167,7 @@ The scripts keep the short codes used during the work; they also name the output
 
 - **Rules.** The scientific rules of each analysis are in [specifications/](specifications/README.md). Most scripts check the digest of their specification extract, the digests of their inputs, and a clean Git working tree before they run.
 - **Data.** The derived inputs and archived results are not in the Git tree. They are attached as a zip file to the [release](https://github.com/CXY1369/CHACAM/releases), whose own README explains how to use them; the Tintori expression matrix must be rebuilt from the published files. [data/reference/MANIFEST.md](data/reference/MANIFEST.md) lists sources and digests and explains the two versions of the derived inputs. Some formal runs used the earlier version, so check the digest before comparing results.
-- **Start here.** With the Tintori inputs in place, `examples/c_elegans/revision/run_tintori_two_stage.py` runs both stages and prints agreement counts and the status of every call.
+- **Start here.** With the Tintori inputs in place, `examples/c_elegans/revision/run_tintori_two_stage.py` runs both stages, prints the stage-1 agreement counts and a summary of the call statuses, and writes the status of each cell to `predictions.csv`.
 - **Environments.** The analysis scripts, and a few tests, need the exact versions in `examples/c_elegans/requirements-analysis.txt` (`pip install -r` it before `pip install -e .`). SingleR and Seurat run in the container defined in `examples/c_elegans/r/`. scANVI uses `examples/c_elegans/requirements-scvi.txt`.
 - **Tests.** Tests that need local data or archived results are reported as skipped when those files are absent.
 
